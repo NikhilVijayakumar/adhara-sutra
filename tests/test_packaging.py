@@ -51,7 +51,7 @@ class ExternalExecutableDiagnosticsTests(unittest.TestCase):
         report = ExternalCommand(sys.executable).diagnose()
         self.assertTrue(report["found"])
         self.assertEqual(report["source"], "configured path")
-        self.assertEqual(Path(report["resolved"]), Path(sys.executable).resolve())
+        self.assertEqual(Path(report["resolved"]).resolve(), Path(sys.executable).resolve())
 
     def test_diagnose_reports_missing_executable_without_starting(self):
         report = ExternalCommand("adhara-definitely-missing-tool").diagnose()

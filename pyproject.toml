@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nikhi-adhara-sutra"
-version = "1.0.0"
+version = "1.0.1"
 description = "A CLI-first Python application framework"
 readme = "README.md"
 requires-python = ">=3.12"

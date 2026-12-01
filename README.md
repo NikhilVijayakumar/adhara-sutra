@@ -1,128 +1,100 @@
 # AdharaSutra (आधारसूत्र)
 
+A CLI-first Python application framework with a newline-delimited JSON protocol, managed connectors, persistent state, architecture verification, and an Electron IPC bridge.
+
+## Installation
+
+```bash
+pip install nikhi-adhara-sutra
+```
+
+Optional extras:
+
+```bash
+pip install "nikhi-adhara-sutra[http,websocket]"
+```
+
 **Documentation:** [Requirements](docs/requirements/README.md) · [Architecture rules](docs/architecture-rules.md) · [Connectors](docs/connectors.md) · [Migration guide](docs/migration.md) · [Protocol reference](docs/protocol-reference.md) · [OpenSpec changes](openspec/README.md) · [Knowledge](knowledge/index.md)
 
-The initial runtime is available as `nikhi.adhara_sutra`. For a working example,
-run `PYTHONPATH=src python3 examples/basic_app.py` and send a newline-terminated
-request such as `{"kind":"request","protocol_version":"1.0","request_id":"1","action":"greeting.create","payload":{"name":"world"}}`.
-Use `--persistent` to keep the process open; the first request must call
-`system.hello`. Persistent requests currently execute sequentially. With the
-package installed, `adhara run examples/basic_app.py` (or a module name) loads
-the application's `app`, `application`, or `create_app()` and serves the same
-protocol; `adhara version` prints the framework version. The
-[repository example](examples/sqlite_repository.py) runs the same way and serves
-`items.add` and `items.list`; both shipped examples are exercised by the test
-suite. `adhara doctor [target]
-[--json] [--output FILE]` reports framework, interpreter, dependency, and
-configuration diagnostics with remediation, and, when a target is given, the
-application's registered actions, jobs, and services without printing
-configuration values. Package releases follow
-Semantic Versioning. The CLI protocol has its own `PROTOCOL_VERSION` (`1.0`),
-advertised by `system.hello` and validated before dispatch; the Electron bridge
-exports the same constant and refuses a backend that does not support it. Report
-formats carry independent `schema_version` and profile versions. Tests can use
-`ApplicationTestClient(app)` as an async context manager to start the runtime
-and `await client.call(action, payload)` (or `.dispatch` for the full envelope)
-without the CLI transport. Subclass the shipped `CLIContractTests` case and
-implement `create_application()` to run the framework's executable protocol
-contract tests (handshake, help, error envelopes, health, cancellation) against
-your application. Services and connectors can be replaced with test doubles,
-`ExternalCommand` runs controlled executable fixtures with their own environment
-and working directory, and `verify(ProjectInspector(path).inspect())` evaluates
-the architecture rules inside a test. `adhara inspect [path] [--json] [--output FILE]`
-statically analyzes a project and reports its entry points, actions, jobs,
-services, integrations, dependencies, state and job access, and Electron
-boundaries. Every finding cites file and line evidence and is marked observed
-or inferred; reports carry a schema version and the Git revision when available.
-`adhara verify [path] [--json] [--output FILE] [--strict]` evaluates the
-versioned architecture profile against that discovery and reports each check as
-pass, fail, needs review, or not checked, with evidence and remediation. A
-profile can require files and directories, forbid imports, and declare layer
-boundaries (a source path prefix, an imported module prefix, and remediation);
-catalogued rules also flag direct HTTP, external-command, and SQLite
-integrations, standard-stream protocol bypasses, and unmanaged background
-tasks. It
-exits 0 without failures, 1 with failures (or with needs-review checks under
-`--strict`), and 2 for an invalid invocation, so it can run in CI.
-`--baseline FILE` applies a committed JSON baseline of acknowledged violations:
-a check is acknowledged only when every location it reports is listed, so new
-violations in the same rule still block (and with `--strict`, unacknowledged
-needs-review checks too), while acknowledged checks stay visible in reports.
-`--write-baseline FILE` captures the current violations as a starting point; edit
-the entries to add `reason` notes for review.
-`adhara migrate [path] [--strategy adapter-first|incremental|rebuild] [--status FILE]
-[--json] [--output FILE]` combines discovery and verification into a structured
-migration plan: actionable findings with evidence and recommendations, and
-independently verifiable tasks with verification and rollback guidance. The plan
-preserves existing business behavior, CLI and Electron contracts, and persistent
-data, and changes no source files. A status file maps task ids to `pending`,
-`in_progress`, `done`, `deferred`, or `blocked` for progress reporting.
-`Application.run()` returns the process exit code, so entry points should
-`raise SystemExit(app.run(...))`: 0 success (or a cleanly ended persistent
-session), 2 no request was received, 3 initialization failed, 4 an action
-failed, 5 a connector operation timed out, 6 an interrupt (cancellation), 7 a
-connector or dependency failure, 8 a protocol failure, 10 an internal failure.
-Action failures do not end a persistent session. Handlers emit
-correlated progress events with `context.emit(event, data)`; each event is a
-newline-delimited `{"kind": "event", ...}` envelope written before the request's
-terminal response. The `system.hello` response reports the application name and
-version, the framework version, and the supported protocol versions. Send
-`system.help` to list registered actions with their descriptions and schema
-hooks; an unknown action reports the available action names. Protocol
-error objects carry a stable `category` (protocol, validation, action,
-lifecycle, connector, internal) alongside `code`, `message`, `retryable`, and
-optional `details`. See [docs/protocol-reference.md](docs/protocol-reference.md)
-for the maintained protocol reference covering messages, events, errors,
-sessions, version compatibility, and exit codes.
-Application names are unique among live `Application` objects in a process.
-Invalid definitions raise `ApplicationDefinitionError`, a `ValueError` with
-`code` and `field` attributes; a name can be reused after its object is released.
-For bootstrap, pass a synchronous `validate_config` callback to `Application`;
-raise `ValueError` or `TypeError` to reject configuration. Register services or
-connectors with `app.service(name, factory, depends_on=(... ,))`. Factories
-return synchronous or asynchronous context managers and receive the application
-context. Dependencies start first and resources close in reverse startup order.
-Unknown or cyclic dependencies and invalid configuration raise `BootstrapError`
-before any service starts. The original exception is available as `__cause__`.
-Configuration merges, lowest priority first: the `config` mapping, a JSON object
-from `config_file=` or `ADHARA_CONFIG_FILE`, `ADHARA_CONFIG_<KEY>` environment
-variables (lowercased top-level keys, values parsed as JSON when possible), and
-`app.override_config({...})` before startup. Validation runs on the merged
-mapping. An unreadable, malformed, or non-object config file aborts startup with
-its path, its source (`config_file` or `ADHARA_CONFIG_FILE`), and the underlying
-reason in the error. A failing `validate_config` reports its message before any
-service starts. Credentials can come from `ADHARA_CONFIG_*` variables or a
-config file, so they need not be embedded in application source; connectors
-accept them as headers or environment values.
-Diagnostics are structured JSON written to stderr; `Application.run()` installs
-the handler automatically and `configure_logging()` is available for custom
-entry points. The level defaults to `ADHARA_LOG_LEVEL` (INFO when unset) and can
-be set programmatically. Each record carries `timestamp`, `level`, `logger`, and
-`message`, plus `request_id` and `action` while a request is being handled and
-`exception` for tracebacks. stdout stays reserved for protocol messages.
-Log messages, exception text, protocol error messages and details, and generated
-reports redact values under keys such as `password`, `token`, `secret`, and
-`api_key`, including quoted or bare `key=value` assignments and bearer headers,
-replacing them with `[REDACTED]`. Framework log records are redacted before any
-handler formats them, including the default one. Redaction is pattern-based, so a
-secret written in an unusual format can still pass through.
-Handlers share process state through `context.state`, share state within a
-persistent session through `context.session_state`, and get a fresh
-`context.request_state` per request. Request state is discarded when the request
-ends, session state when the persistent session ends, and process state lives
-until the application stops. Applications define the keys and values;
-service factories receive the same process state at startup. `context.state_lock`
-is one `asyncio.Lock` per application, shared by request and job contexts; use it
-to serialize compound process-state updates when jobs run concurrently. Plain
-state mappings are otherwise unsynchronized, so the application owns any other
-coordination it needs. Independent `Application` instances do not share state,
-configuration, jobs, or services. Subscribe to process-state changes with
-`unsubscribe = context.state.subscribe(listener, key="name")`; omit `key` to
-observe all keys. Synchronous listeners receive `(operation, key, value)`, with
-`operation` equal to `"set"` or `"delete"`; deletions include the removed value.
-Notifications follow top-level mutations, not in-place edits of nested values.
-Listener failures are logged and do not undo changes. Call `unsubscribe()` when
-the subscription is no longer needed.
+## Overview
+
+`nikhi.adhara_sutra` provides a structured runtime for CLI-first Python applications, desktop backends (such as Electron), and architecture governance.
+
+### Quickstart
+
+Run the basic example from source:
+
+```bash
+PYTHONPATH=src python3 examples/basic_app.py
+```
+
+Send a newline-terminated JSON request on `stdin`:
+
+```json
+{"kind":"request","protocol_version":"1.0","request_id":"1","action":"greeting.create","payload":{"name":"world"}}
+```
+
+- Use `--persistent` to keep the process open across multiple requests (the first request must call `system.hello`; persistent requests execute sequentially).
+- Once installed, `adhara run examples/basic_app.py` (or a module path) loads `app`, `application`, or `create_app()` and serves the same protocol.
+- `adhara version` prints the framework version.
+- The [repository example](examples/sqlite_repository.py) serves `items.add` and `items.list`; both shipped examples are exercised by the test suite.
+
+### CLI Tooling
+
+- **`adhara doctor [target] [--json] [--output FILE]`** — Reports framework, interpreter, dependency, and configuration diagnostics with remediation. When given a target, it lists registered actions, jobs, and services without printing config values.
+- **`adhara inspect [path] [--json] [--output FILE]`** — Statically analyzes a project and reports entry points, actions, jobs, services, integrations, dependencies, state/job access, and Electron boundaries. Every finding cites file/line evidence (`observed` or `inferred`) with a `schema_version` and Git revision.
+- **`adhara verify [path] [--json] [--output FILE] [--strict]`** — Evaluates the versioned architecture profile against discovery results (`pass`, `fail`, `needs review`, or `not checked`). Checks required files/dirs, forbidden imports, layer boundaries, direct HTTP/SQLite/subprocess calls, stdout protocol bypasses, and unmanaged background tasks.
+  - Exit codes: `0` (no failures), `1` (failures, or `needs review` under `--strict`), `2` (invalid invocation).
+  - `--baseline FILE` acknowledges listed violations while still blocking new violations in the same rule; `--write-baseline FILE` captures current violations as a starting point.
+- **`adhara migrate [path] [--strategy adapter-first|incremental|rebuild] [--status FILE] [--json] [--output FILE]`** — Combines discovery and verification into a non-destructive migration plan with evidence, verification steps, and rollback guidance. A status file maps task IDs to `pending`, `in_progress`, `done`, `deferred`, or `blocked`.
+
+### Versioning & Protocol
+
+- Package releases follow Semantic Versioning.
+- The CLI protocol uses an independent `PROTOCOL_VERSION` (`1.0`), advertised by `system.hello` and validated before dispatch. The Electron bridge exports the same constant and rejects incompatible backends.
+- Report formats carry independent `schema_version` and profile versions.
+- `Application.run()` returns the process exit code (use `raise SystemExit(app.run(...))`):
+  - `0`: success (or cleanly ended persistent session)
+  - `2`: no request received
+  - `3`: initialization failed
+  - `4`: action failed (does not end a persistent session)
+  - `5`: connector timed out
+  - `6`: interrupt / cancellation
+  - `7`: connector or dependency failure
+  - `8`: protocol failure
+  - `10`: internal failure
+- Handlers emit correlated progress events via `context.emit(event, data)` as newline-delimited `{"kind": "event", ...}` envelopes before the terminal response.
+- `system.hello` returns app name/version, framework version, and supported protocol versions; `system.help` lists registered actions and schema hooks.
+- Protocol error objects include `category` (`protocol`, `validation`, `action`, `lifecycle`, `connector`, `internal`), `code`, `message`, `retryable`, and optional `details`. See [docs/protocol-reference.md](docs/protocol-reference.md) for the full specification.
+
+### Lifecycle, Services & Configuration
+
+- Live `Application` names must be unique per process (invalid definitions raise `ApplicationDefinitionError` with `code` and `field` attributes; names can be reused once released).
+- Register services or connectors with `app.service(name, factory, depends_on=(...,))`. Factories receive the application context and return sync or async context managers; dependencies start first and close in reverse order. Unknown/cyclic dependencies or invalid config raise `BootstrapError` (with `__cause__`) before any service starts.
+- Configuration merges from lowest to highest priority:
+  1. `config` mapping passed to `Application`
+  2. JSON object from `config_file=` or `ADHARA_CONFIG_FILE`
+  3. `ADHARA_CONFIG_<KEY>` environment variables (lowercased top-level keys, parsed as JSON when possible)
+  4. `app.override_config({...})` before startup
+- Pass a synchronous `validate_config` callback to `Application` (raise `ValueError` or `TypeError` to reject invalid config before any service starts).
+
+### Logging & Secret Redaction
+
+- Diagnostics are structured JSON written to `stderr` (keeping `stdout` reserved for protocol messages). `Application.run()` configures this automatically, or use `configure_logging()` for custom entry points.
+- Log level defaults to `ADHARA_LOG_LEVEL` (`INFO` when unset). Records include `timestamp`, `level`, `logger`, `message`, plus `request_id`, `action`, and `exception` when applicable.
+- Framework logs, exceptions, protocol errors, and reports automatically redact values for keys like `password`, `token`, `secret`, and `api_key` (including `key=value` and bearer headers) as `[REDACTED]`. Redaction is pattern-based, so unusual secret formats may still pass through.
+
+### State Management
+
+- **Scopes:** `context.state` (process lifetime), `context.session_state` (persistent session lifetime), and `context.request_state` (single request lifetime). Independent `Application` instances do not share state, config, jobs, or services.
+- **Concurrency:** Use `context.state_lock` (one `asyncio.Lock` per application) to serialize compound process-state updates across concurrent jobs.
+- **Subscriptions:** Subscribe to top-level process-state changes with `unsubscribe = context.state.subscribe(listener, key="name")` (omit `key` to watch all keys). Listeners receive `(operation, key, value)` (`"set"` or `"delete"`); listener errors are logged without rolling back changes.
+
+### Testing
+
+- Use `async with ApplicationTestClient(app) as client:` and `await client.call(action, payload)` (or `.dispatch(...)` for the full envelope) to test without the CLI transport.
+- Subclass `CLIContractTests` and implement `create_application()` to run built-in protocol contract tests (handshake, help, errors, health, cancellation).
+- Replace services/connectors with test doubles, use `ExternalCommand` for controlled executable fixtures, and call `verify(ProjectInspector(path).inspect())` in architecture tests.
 
 Background jobs are registered with `@app.job(name, timeout=...)` and submitted
 from a handler with `context.jobs.submit(name, payload)`, which returns an

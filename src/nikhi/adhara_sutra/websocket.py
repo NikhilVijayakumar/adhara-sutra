@@ -115,7 +115,9 @@ class WebSocketClient:
         """Receive one message, optionally validating/parsing it."""
         attempts = 0
         while True:
-            connection = self._require()
+            connection = self._connection
+            if connection is None:
+                raise ConnectorError(f"WebSocket is not connected: {self.url}", retryable=False)
             try:
                 message = await asyncio.wait_for(connection.recv(), timeout=timeout)
             except asyncio.TimeoutError as exc:

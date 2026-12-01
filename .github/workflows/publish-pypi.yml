@@ -32,7 +32,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     environment:
-      name: pypi
+      name: main
       url: https://pypi.org/p/nikhi-adhara-sutra
     permissions:
       id-token: write

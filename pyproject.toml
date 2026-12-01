@@ -4,10 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nikhi-adhara-sutra"
-version = "0.1.0"
+version = "1.0.0"
 description = "A CLI-first Python application framework"
+readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "MIT"}
+authors = [
+    {name = "Nikhil Vijayakumar"},
+]
+keywords = ["cli", "framework", "application", "architecture", "ipc", "electron"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+
+[project.urls]
+Homepage = "https://github.com/NikhilVijayakumar/adhara-sutra"
+Repository = "https://github.com/NikhilVijayakumar/adhara-sutra"
+Issues = "https://github.com/NikhilVijayakumar/adhara-sutra/issues"
 
 [project.optional-dependencies]
 http = ["httpx>=0.27"]

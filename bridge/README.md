@@ -5,7 +5,7 @@ protocol. It spawns one Python application in persistent mode and exchanges
 newline-delimited JSON over stdin/stdout.
 
 ```js
-import { Bridge, BridgeError } from "@nikhi/adhara-bridge";
+import { Bridge, BridgeError } from "@nikhilvijayakumar/adhara-bridge";
 
 const bridge = new Bridge({
   command: "python",

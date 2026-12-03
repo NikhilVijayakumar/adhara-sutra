@@ -8,15 +8,15 @@ tags: [concepts, architecture]
 
 # Concepts
 
-Draft design knowledge, distilled from the original brainstorming documents
-and kept separate from approved decisions. Everything here is proposed until
-reviewed; consult the linked requirements for the corresponding requirement
-statements and the [decisions index](../decisions/index.md) for accepted
-architecture decisions.
+Design knowledge, distilled from the original brainstorming documents and later
+decisions. Each entry identifies its status. Consult the linked requirements for
+the corresponding requirements and the [decisions index](../decisions/index.md)
+for architecture decisions.
 
 - [Product and scope](../product.md) and [architecture and boundaries](../architecture.md)
 - [Runtime, configuration, and lifecycle](configuration-and-lifecycle.md)
 - [CLI protocol](cli-protocol.md) and [Electron integration](electron-integration.md)
+- [Phased Python CLI adoption](cli-adoption.md)
 - [Connectors](connectors.md)
 - [State and jobs](state-and-jobs.md) and [job and process management](job-and-process-management.md)
 - [Error handling and observability](error-handling-and-observability.md)

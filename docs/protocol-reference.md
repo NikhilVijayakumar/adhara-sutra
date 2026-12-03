@@ -17,6 +17,13 @@ protocol version is `1.0`, exported as `nikhi.adhara_sutra.PROTOCOL_VERSION`;
 - Requests are processed sequentially in a persistent session. Jobs may run
   concurrently inside the process.
 
+`adhara call TARGET ACTION` builds a request for a one-shot application. It
+accepts an optional JSON object through `--payload JSON` or `--payload-file FILE`
+with `-` for stdin. The CLI generates the request ID and preserves the runtime's
+event and response envelopes on stdout. Invalid input is reported on stderr with
+exit status `2` before the target is loaded. For jobs that must continue after
+submission, keep the runtime open with `adhara run TARGET --persistent`.
+
 ## Messages
 
 Every message is a JSON object with a `kind` field.

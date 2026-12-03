@@ -27,6 +27,34 @@ test("bridge fixes the backend command at construction", () => {
   assert.throws(() => new Bridge({ command: "python", args: ["-c", 1] }), TypeError);
 });
 
+test("UI command handler maps only configured commands to Python actions", async () => {
+  const bridge = new Bridge({ command: python, args: [fixture, "--persistent"], cwd: root, env });
+  const routes = {
+    greet: { action: "greeting.create", payload: (input) => ({ name: input.name }) },
+    defaultGreeting: { action: "greeting.create" },
+    invalid: { action: "greeting.create", payload: () => [] },
+    missing: { action: "missing.action" },
+  };
+  const invoke = bridge.commandHandler(routes);
+  routes.greet.action = "broken.action";
+  routes.added = { action: "system.health" };
+  assert.throws(() => bridge.commandHandler({ invalid: { action: "bad action" } }), TypeError);
+  assert.throws(() => bridge.commandHandler({ invalid: { action: "test", timeoutMs: -1 } }), TypeError);
+  for (const id of ["added", "system.health", "__proto__", "constructor"]) {
+    await assert.rejects(invoke(id), { code: "BRIDGE_COMMAND_NOT_ALLOWED" });
+  }
+  await assert.rejects(invoke("invalid"), { code: "BRIDGE_INVALID_PAYLOAD" });
+  try {
+    await bridge.start();
+    assert.deepEqual(await invoke("greet", { name: "Ada", action: "broken.action" }),
+      { message: "Hello, Ada!" });
+    assert.deepEqual(await invoke("defaultGreeting", { name: "Ada" }), { message: "Hello, world!" });
+    await assert.rejects(invoke("missing"), { code: "ACTION_NOT_FOUND" });
+  } finally {
+    await bridge.close();
+  }
+});
+
 test("bridge drives a representative Python runtime fixture", async () => {
   const bridge = new Bridge({
     command: python,
@@ -95,7 +123,8 @@ test("timeout leaves the operation running and reports the late response", async
     const entered = waitFor("event", (event) => event.event === "fixture.entered");
     const finished = waitFor("event", (event) => event.event === "fixture.finished");
     const late = waitFor("protocolError", ({ error }) => error.message === "Uncorrelated response");
-    const request = bridge.request("fixture.wait", {}, { timeoutMs: 1000 });
+    const invoke = bridge.commandHandler({ wait: { action: "fixture.wait", timeoutMs: 1000 } });
+    const request = invoke("wait");
     let timeoutRequestId;
     const timedOut = assert.rejects(request, (error) => {
       assert.ok(error instanceof BridgeError);

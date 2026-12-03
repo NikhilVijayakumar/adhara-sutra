@@ -36,6 +36,8 @@ Send a newline-terminated JSON request on `stdin`:
 
 - Use `--persistent` to keep the process open across multiple requests (the first request must call `system.hello`; persistent requests execute sequentially).
 - Once installed, `adhara run examples/basic_app.py` (or a module path) loads `app`, `application`, or `create_app()` and serves the same protocol.
+- Run a single action from the shell with `adhara call examples/basic_app.py greeting.create --payload-file greeting.json`. The file contains an object such as `{"name":"Ada"}`. Use `--payload` for inline JSON or `--payload-file -` to read the object from stdin. Omit both for `{}`.
+- Use `adhara call examples/basic_app.py system.help` to discover the application's actions. `call` writes the runtime's JSON-line events and response and returns its one-shot exit status.
 - `adhara version` prints the framework version.
 - The [repository example](examples/sqlite_repository.py) serves `items.add` and `items.list`; both shipped examples are exercised by the test suite.
 

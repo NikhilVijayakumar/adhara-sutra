@@ -2,6 +2,16 @@ import { EventEmitter } from "node:events";
 
 export declare const PROTOCOL_VERSION: "1.0";
 
+export interface BackendLocationOptions {
+  appRoot?: string;
+  bundled?: readonly string[];
+  env?: Record<string, string | undefined>;
+  /** Search the supplied environment's PATH for Python. Enable for development only. */
+  allowSystemPython?: boolean;
+}
+
+export declare function locateBackend(options?: BackendLocationOptions): Promise<string>;
+
 export interface BridgeOptions {
   /** Executable to spawn, for example "python" or a packaged backend path. */
   command: string;
@@ -81,6 +91,14 @@ export interface ExitInfo {
   expected: boolean;
 }
 
+export interface CommandDescriptor {
+  action: string;
+  /** Convert renderer input to an action payload. Omit for an empty payload. */
+  payload?: (input: unknown) => Record<string, unknown>;
+  /** Override the bridge timeout for this command. Use 0 to disable it. */
+  timeoutMs?: number;
+}
+
 export declare class BridgeError extends Error {
   code: string;
   category: string;
@@ -96,6 +114,8 @@ export declare class Bridge extends EventEmitter {
   readonly started: boolean;
   start(options?: { timeoutMs?: number }): Promise<this>;
   request<T = unknown>(action: string, payload?: unknown, options?: { timeoutMs?: number }): Promise<T>;
+  commandHandler(commands: Readonly<Record<string, CommandDescriptor>>):
+    <T = unknown>(command: string, input?: unknown) => Promise<T>;
   cancel(jobId: string): Promise<CancelResult>;
   jobStatus(jobId: string): Promise<JobStatusResult>;
   health(): Promise<HealthResult>;

@@ -661,11 +661,11 @@ class Application:
             return 0
         return _ERROR_EXIT_CODES.get(response["error"]["code"], _EXIT_ACTION_FAILED)
 
-    def run(self, *, persistent: bool = False) -> int:
+    def run(self, *, persistent: bool = False, stdin: TextIO | None = None) -> int:
         """Run the CLI from a synchronous entry point and return its process exit code."""
         configure_logging()
         try:
-            return asyncio.run(self.serve(persistent=persistent))
+            return asyncio.run(self.serve(persistent=persistent, stdin=stdin))
         except KeyboardInterrupt:
             _LOG.warning("Application interrupted")
             return _EXIT_CANCELLED

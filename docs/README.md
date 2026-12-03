@@ -10,6 +10,7 @@ changes.
 | Architecture rules | [architecture-rules.md](architecture-rules.md) | Architecture maintainers |
 | Connectors (HTTP, external CLI, SQLite, filesystem, WebSocket, persistent state) | [connectors.md](connectors.md) | Connector maintainers |
 | Migration guidance | [migration.md](migration.md) | Migration maintainers |
+| Cross-product CLI rollout | [cli-adoption.md](cli-adoption.md) | Migration maintainers |
 | Packaging and runtime discovery | [packaging.md](packaging.md) | Packaging maintainers |
 | Architecture decisions | [decisions.md](decisions.md) | Architecture maintainers |
 | Pre-integration architecture review | [Review and evidence](architecture-review-2026-11-13.md) | Architecture maintainers |

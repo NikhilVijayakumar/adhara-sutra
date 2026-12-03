@@ -22,10 +22,14 @@ can resolve an interpreter using the following order:
 4. The interpreter running the application.
 
 A missing override or missing interpreter raises `RuntimeDiscoveryError` with a
-remediation message. This Python helper cannot bootstrap the first Python process.
-The Electron main process must currently receive or determine a fixed backend
-command by application-specific means. Node-owned packaged/development resolution
-is unimplemented and tracked as T18 in the [architecture integrity plan](../openspec/changes/integration-workflows-followup/tasks.md).
+remediation message. Electron resolves its first backend in the main process
+with the bridge package's `locateBackend()` before Python starts. Pass the
+packaged resource directory as `appRoot` and list the bundled executable paths in
+preference order. An explicit `ADHARA_PYTHON` override takes precedence and must
+point to a usable file. Missing candidates raise `BRIDGE_BACKEND_NOT_FOUND`.
+Set `allowSystemPython` only for a development configuration. Pass the selected
+command and application-owned arguments to `Bridge`, then call `start()` to
+verify readiness. See the [bridge example](../bridge/README.md).
 
 ## External executables
 

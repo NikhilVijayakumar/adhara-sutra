@@ -11,5 +11,8 @@ with [evidence](changes/architecture-integrity-review/evidence.md). Its source r
 in place pending official OpenSpec validation and archival. The remaining conditional
 and optional work is tracked in the active [integration workflows follow-up](changes/integration-workflows-followup/proposal.md).
 
+The [phased CLI adoption](changes/phased-cli-adoption/proposal.md) tracks the
+cross-product pilots and release gates.
+
 Use the installed OpenSpec CLI to create and validate changes. Review source
 requirements and resolve conflicts before approving or implementing a change.

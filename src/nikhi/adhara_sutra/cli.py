@@ -5,12 +5,15 @@ from __future__ import annotations
 import argparse
 import importlib
 import importlib.util
+import io
+import json
 import sys
 from pathlib import Path
 from typing import Sequence
+from uuid import uuid4
 
 from ._version import __version__
-from .application import Application
+from .application import PROTOCOL_VERSION, Application, _MAX_LINE
 from .discovery import ProjectInspector
 from .doctor import application_report, environment_report, render_text
 from .migration import STRATEGIES, analyze_migration, load_statuses, load_test_evidence
@@ -58,6 +61,28 @@ def _write(text: str, output: str | None) -> None:
         print(text)
 
 
+def _call_request(action: str, payload: str | None, payload_file: str | None) -> io.StringIO:
+    if payload_file == "-":
+        payload = sys.stdin.read(_MAX_LINE + 1)
+    elif payload_file is not None:
+        with Path(payload_file).open(encoding="utf-8") as source:
+            payload = source.read(_MAX_LINE + 1)
+    if payload is not None and len(payload) > _MAX_LINE:
+        raise ValueError("payload exceeds the protocol size limit")
+    try:
+        data = {} if payload is None else json.loads(payload)
+        if not isinstance(data, dict):
+            raise ValueError("expected a JSON object")
+        line = json.dumps({"kind": "request", "protocol_version": PROTOCOL_VERSION,
+                           "request_id": uuid4().hex, "action": action, "payload": data},
+                          allow_nan=False, separators=(",", ":")) + "\n"
+    except (ValueError, RecursionError):
+        raise ValueError("payload must be a valid JSON object with finite numbers") from None
+    if len(line) > _MAX_LINE:
+        raise ValueError("request exceeds the protocol size limit")
+    return io.StringIO(line)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="adhara", description="AdharaSutra developer command")
     parser.add_argument("--version", action="version", version=__version__)
@@ -66,6 +91,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("target", help="module name or path to a Python file defining 'app'")
     run.add_argument("--persistent", action="store_true",
                      help="serve sequential JSON-line requests until EOF")
+    call = commands.add_parser("call", help="invoke one action and emit its JSON-line messages")
+    call.add_argument("target", help="module name or path to a Python file defining 'app'")
+    call.add_argument("action", help="registered action name, for example system.help")
+    payload = call.add_mutually_exclusive_group()
+    payload.add_argument("--payload", help="JSON object (default: {})")
+    payload.add_argument("--payload-file", help="UTF-8 JSON object file, or - for stdin")
     commands.add_parser("version", help="print the framework version")
     new = commands.add_parser("new", help="generate a new application project")
     new.add_argument("path", help="directory to create the project in")
@@ -206,14 +237,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         if report.get("completion_evaluation", {}).get("complete"):
             return 0
         return 0 if evidence is None else 1
-    if args.command != "run":
+    if args.command not in ("run", "call"):
         parser.print_help()
         return 0
+    if args.command == "call":
+        try:
+            request = _call_request(args.action, args.payload, args.payload_file)
+        except (ValueError, OSError) as exc:
+            print(f"adhara: {exc}", file=sys.stderr)
+            return 2
     try:
         app = _load(args.target)
     except Exception as exc:
         print(f"adhara: cannot load {args.target}: {exc}", file=sys.stderr)
         return 2
+    if args.command == "call":
+        return app.run(stdin=request)
     return app.run(persistent=args.persistent)
 
 

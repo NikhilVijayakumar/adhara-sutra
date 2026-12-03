@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Sequence
 
 from .application import ConnectorError as _ConnectorError
@@ -20,24 +21,32 @@ class ConnectorError(_ConnectorError):
 class SQLiteDatabase:
     """One SQLite connection owned by the thread that started the application."""
 
-    def __init__(self, path: str = ":memory:", *, timeout: float = 5.0,
-                 pragmas: Sequence[str] = ()) -> None:
+    def __init__(self, path: str | os.PathLike[str] = ":memory:", *, timeout: float = 5.0,
+                 pragmas: Sequence[str] = (), read_only: bool = False) -> None:
+        if read_only and os.fspath(path) in ("", ":memory:"):
+            raise ValueError("read_only requires the path to an existing SQLite file")
         self.path = path
         self.timeout = timeout
         self.pragmas = tuple(pragmas)
+        self.read_only = read_only
         self._connection: sqlite3.Connection | None = None
         self._in_transaction = False
 
     def __enter__(self) -> "SQLiteDatabase":
+        path = Path(self.path).resolve().as_uri() + "?mode=ro" if self.read_only else self.path
+        connection = None
         try:
-            self._connection = sqlite3.connect(self.path, timeout=self.timeout,
-                                               isolation_level=None)
-            self._connection.row_factory = sqlite3.Row
-            self._connection.execute("PRAGMA foreign_keys = ON")
+            connection = sqlite3.connect(path, timeout=self.timeout, isolation_level=None,
+                                         uri=self.read_only)
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys = ON")
             for statement in self.pragmas:
-                self._connection.execute(statement)
+                connection.execute(statement)
         except sqlite3.Error as exc:
+            if connection is not None:
+                connection.close()
             raise ConnectorError(f"SQLite startup failed: {exc}", retryable=False) from exc
+        self._connection = connection
         return self
 
     def __exit__(self, *exc: Any) -> bool:

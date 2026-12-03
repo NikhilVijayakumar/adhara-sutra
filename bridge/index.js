@@ -10,20 +10,13 @@
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { createInterface } from "node:readline";
+import { BridgeError } from "./error.js";
+
+export { BridgeError };
+export { locateBackend } from "./runtime.js";
 
 export const PROTOCOL_VERSION = "1.0";
-
-export class BridgeError extends Error {
-  constructor(message, { code = "BRIDGE_ERROR", category = "bridge", retryable = null, details = undefined, response = undefined } = {}) {
-    super(message);
-    this.name = "BridgeError";
-    this.code = code;
-    this.category = category;
-    this.retryable = retryable;
-    this.details = details;
-    this.response = response;
-  }
-}
+const ACTION_NAME = /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*$/;
 
 export class Bridge extends EventEmitter {
   #command;
@@ -118,6 +111,35 @@ export class Bridge extends EventEmitter {
       return Promise.reject(new TypeError("action is required"));
     }
     return this.#send(action, payload, timeoutMs).then((response) => response.data);
+  }
+
+  /** Map named UI commands to fixed actions and trusted payload builders. */
+  commandHandler(commands) {
+    if (!commands || typeof commands !== "object" || Array.isArray(commands)) {
+      throw new TypeError("commands must be an object");
+    }
+    const routes = new Map();
+    for (const [id, command] of Object.entries(commands)) {
+      const { action, payload, timeoutMs } = command ?? {};
+      if (!id || typeof action !== "string" || !ACTION_NAME.test(action) ||
+          (payload !== undefined && typeof payload !== "function") ||
+          (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs < 0))) {
+        throw new TypeError("Invalid command descriptor");
+      }
+      routes.set(id, { action, payload, timeoutMs });
+    }
+    return async (id, input) => {
+      const route = routes.get(id);
+      if (!route) {
+        throw new BridgeError("UI command is not allowed", { code: "BRIDGE_COMMAND_NOT_ALLOWED" });
+      }
+      const payload = route.payload === undefined ? {} : route.payload(input);
+      const prototype = payload && typeof payload === "object" ? Object.getPrototypeOf(payload) : undefined;
+      if (prototype !== Object.prototype && prototype !== null) {
+        throw new BridgeError("Command payload must be a plain object", { code: "BRIDGE_INVALID_PAYLOAD" });
+      }
+      return this.request(route.action, payload, { timeoutMs: route.timeoutMs });
+    };
   }
 
   /** Ask the runtime to cancel a managed job and report the outcome. */

@@ -4,6 +4,25 @@ A dependency-free Node/Electron main-process client for the AdharaSutra CLI
 protocol. It spawns one Python application in persistent mode and exchanges
 newline-delimited JSON over stdin/stdout.
 
+For a packaged app, resolve the interpreter or frozen backend from Electron
+main and pass it as the fixed command. The paths are application configuration.
+
+```js
+import { Bridge, locateBackend } from "@nikhilvijayakumar/adhara-bridge";
+
+const command = await locateBackend({
+  appRoot: process.resourcesPath,
+  bundled: [process.platform === "win32" ? "backend/my-app.exe" : "backend/my-app"],
+});
+const bridge = new Bridge({ command, args: ["--persistent"] });
+await bridge.start();
+```
+
+An explicit `ADHARA_PYTHON` overrides bundled candidates. An invalid override
+fails immediately. Set `allowSystemPython: true` only in development to search
+the supplied environment's `PATH`. Discovery checks the candidate file, and
+`start()` verifies that the backend speaks the expected protocol.
+
 ```js
 import { Bridge, BridgeError } from "@nikhilvijayakumar/adhara-bridge";
 
@@ -89,6 +108,33 @@ can only become an action name and payload. Use `shell: false` semantics (the
 default here), keep the bridge in the Electron main process, expose a narrow
 preload/IPC surface, and allowlist the actions the renderer may call. The bridge
 does not evaluate shell strings and does not forward the renderer's environment.
+
+`commandHandler()` builds a main-process command table for a renderer-facing IPC
+handler. Each command chooses a fixed Python action and may translate UI input
+to a payload or set a request timeout. A command without a payload builder sends
+an empty object.
+
+```js
+const invoke = bridge.commandHandler({
+  showStatus: { action: "system.health" },
+  greet: {
+    action: "greeting.create",
+    payload: (input) => {
+      if (typeof input !== "string") throw new TypeError("Expected a name");
+      return { name: input };
+    },
+  },
+});
+
+ipcMain.handle("app:command", (_event, command, input) => invoke(command, input));
+```
+
+The table is copied at setup. An unknown command rejects with
+`BRIDGE_COMMAND_NOT_ALLOWED` and an invalid payload builder result rejects with
+`BRIDGE_INVALID_PAYLOAD`. Python actions still validate their inputs and enforce
+application permissions. Keep the invoke function in the main process and expose
+only the required operations through preload. Apply any sender or session checks
+in the application IPC handler before calling `invoke`.
 
 ## Limitations
 

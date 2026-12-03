@@ -3,9 +3,8 @@
 ## Why
 
 The architecture-integrity review completed its implemented scope and the user
-requested closure. Three previously conditional or optional tasks remain open;
-transferring them here preserves their scope without claiming they are implemented.
-No first consuming integration has yet selected HTTP or Electron.
+requested closure. The follow-up transferred three integration tasks. Node
+backend discovery is implemented and verified under T18. T16 and T08 remain open.
 
 ## Scope and requirement trace
 
@@ -16,8 +15,8 @@ No first consuming integration has yet selected HTTP or Electron.
 ## Dependencies and open questions
 
 Depends on completed [architecture-integrity work](../architecture-integrity-review/tasks.md).
-Select the first integration and determine whether its HTTP or Electron workflow
-requires the corresponding task. Existing synchronous HTTP and Python runtime
+The first [framework checks](../phased-cli-adoption/verification.md) exercised the
+Electron workflow. Existing synchronous HTTP and Python runtime
 resolver remain supported. The [implementation handoff](../../../docs/architecture-fix-plan.md)
 retains the detailed task interfaces and acceptance checks. No broad release,
 security, reliability, or platform qualification is implied by this follow-up.

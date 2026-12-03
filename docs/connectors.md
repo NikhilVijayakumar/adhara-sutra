@@ -63,9 +63,13 @@ tracked as [T16](../openspec/changes/integration-workflows-followup/tasks.md).
 ## SQLite (`SQLiteDatabase`)
 
 - **Configuration:** `SQLiteDatabase(path=":memory:", *, timeout=5.0,
-  pragmas=())` (module `nikhi.adhara_sutra.sqlite`, standard library). `path`
+  pragmas=(), read_only=False)` (module `nikhi.adhara_sutra.sqlite`, standard library). `path`
   selects the database file or in-memory database; `timeout` controls lock waits;
   `pragmas` lists additional `PRAGMA` statements executed at startup.
+- **Read-only inspection:** Set `read_only=True` to open an existing cache or
+  snapshot without creating it or allowing writes to the primary database.
+  Use trusted application-owned queries. For a detached fixture of a live WAL
+  database, use a consistent SQLite backup.
 - **Lifecycle:** context-managed. `__enter__` opens one connection owned by the
   starting thread, sets `row_factory`, enables foreign keys, and applies pragmas;
   `__exit__` closes it. `health()` runs a trivial query. `execute`,
